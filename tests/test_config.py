@@ -104,3 +104,12 @@ def test_uppercase_org_key_is_edited_in_place(code, run):
     text = path.read_text()
     assert "oca =" not in text and "OCA =" in text
     assert Config.load(path).repos() == {("oca", "web"): None}
+
+
+def test_init_refuses_version_without_branch(github, code, run):
+    github.repo("odoo", "odoo", ["18.0"])
+    result = run("init", "19.1", "--no-clone")
+    assert result.exit_code == 2
+    assert "no branch '19.1' on odoo/odoo" in result.output
+    assert not (code / "odoo-repos.toml").exists()
+    assert run("init", "18.0", "--no-clone").exit_code == 0

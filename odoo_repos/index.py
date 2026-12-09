@@ -14,6 +14,7 @@ from pathlib import Path
 import tomlkit
 
 from odoo_repos.config import Config, Error, check_name, check_version, split_repo
+from odoo_repos.ops import git
 
 INDEX_URL = "https://trobz.github.io/odoo-addons-repos/modules/{version}.json"
 REPO_LIST_URL = "https://raw.githubusercontent.com/trobz/odoo-addons-repos/main/all_repos_{version}.toml"
@@ -180,11 +181,21 @@ def add_targets(
     return added, messages, problems
 
 
+def check_branch(cfg: Config, version: str) -> None:
+    """Refuse a version with no branch on odoo/odoo (e.g. `19.1`, the branch is `saas-19.1`). Offline: warn only."""
+    proc = git("ls-remote", "--exit-code", "--heads", cfg.url("odoo", "odoo"), f"refs/heads/{version}", check=False)
+    if proc.returncode == 2:
+        raise Error(f"no branch {version!r} on odoo/odoo")
+    if proc.returncode:
+        warn(f"could not check branch {version!r} on odoo/odoo: {proc.stderr.strip()}")
+
+
 def init_config(path: Path, version: str, preset: str, targets: list[str]) -> tuple[Config, list[str], list[str]]:
     """New config for one version from a preset plus targets (not saved). Refuses an existing file."""
     if path.exists():
         raise Error(f"{path} already exists: use 'odoo-repos add'")
     cfg = Config.new(path, version)
+    check_branch(cfg, version)
     for org, name in preset_repos(preset, version):
         cfg.add_repo(org, name)
     _, messages, problems = add_targets(cfg, targets)
