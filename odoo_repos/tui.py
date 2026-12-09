@@ -5,6 +5,7 @@ from typing import ClassVar
 
 from textual import work
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.coordinate import Coordinate
 from textual.screen import Screen
@@ -22,7 +23,9 @@ TABS = {
 
 
 class SetupScreen(Screen):
-    """Shown without a config: the same choices as `init`."""
+    """Shown without a config: the same choices as `init`. Enter in any field creates."""
+
+    BINDINGS: ClassVar = [("escape", "app.quit", "Quit")]
 
     def __init__(self, path: Path):
         super().__init__()
@@ -39,6 +42,16 @@ class SetupScreen(Screen):
         yield Footer()
 
     def on_button_pressed(self) -> None:
+        self.submit()
+
+    def on_input_submitted(self) -> None:
+        self.submit()
+
+    def submit(self) -> None:
+        button = self.query_one("#create", Button)
+        if button.disabled:  # already creating
+            return
+        button.disabled = True
         version = self.query_one("#version", Input).value.strip()
         preset = str(self.query_one("#preset", Select).value)
         targets = self.query_one("#targets", Input).value.split()
@@ -50,6 +63,7 @@ class SetupScreen(Screen):
             cfg, messages, problems = index.init_config(self.path, version, preset, targets)
         except Error as e:
             self.app.call_from_thread(self.notify, str(e), severity="error")
+            self.app.call_from_thread(setattr, self.query_one("#create", Button), "disabled", False)
             return
         cfg.save()
         for line in [*messages, *problems]:
@@ -59,7 +73,10 @@ class SetupScreen(Screen):
 
 class OdooReposApp(App):
     TITLE = "odoo-repos"
+    # Tables take the space left and scroll inside: tabs, filter and search box stay on screen.
     CSS = """
+    TabbedContent, ContentSwitcher, TabPane { height: 1fr; }
+    #table, #modules, #repolist { height: 1fr; }
     #add-bar { height: auto; }
     #query { width: 1fr; }
     #add-version { width: 20; }
@@ -67,6 +84,8 @@ class OdooReposApp(App):
     """
     BINDINGS: ClassVar = [
         ("q", "quit", "Quit"),
+        ("/", "focus_search", "Search"),
+        Binding("escape", "focus_table", "Back to list", show=False),
         ("1", "tab('repos')", "Repositories"),
         ("2", "tab('add')", "Add"),
         ("3", "tab('timer')", "Timer"),
@@ -91,6 +110,8 @@ class OdooReposApp(App):
         self.picked: set[str] = set()
         self.indexes: dict[str, dict] = {}
         self.every = "weekdays"
+        self.timer_text = ""
+        self.sub_title = str(config)  # where the config, and so every checkout, lives
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -103,13 +124,13 @@ class OdooReposApp(App):
                     yield Input(placeholder="Search modules or repositories, enter to pick", id="query")
                     yield Select([], allow_blank=True, id="add-version")
                 with TabbedContent(id="add-tabs"):
-                    with TabPane("Modules", id="add-modules"):
-                        yield DataTable(id="modules", cursor_type="row")
                     with TabPane("Repositories", id="add-repos"):
                         yield DataTable(id="repolist", cursor_type="row")
+                    with TabPane("Modules", id="add-modules"):
+                        yield DataTable(id="modules", cursor_type="row")
                 yield Static(id="preview")
             with TabPane("Timer", id="timer"):
-                yield Static(id="timer-info")
+                yield Static(id="timer-info", markup=False)
         yield Footer()
 
     def on_mount(self) -> None:
@@ -147,6 +168,21 @@ class OdooReposApp(App):
 
     def action_tab(self, tab: str) -> None:
         self.query_one("#tabs", TabbedContent).active = tab
+
+    def action_focus_search(self) -> None:
+        """`/`: the filter on Repositories, the search box on Add."""
+        tab = self.query_one("#tabs", TabbedContent).active
+        if tab in ("repos", "add"):
+            self.query_one("#filter" if tab == "repos" else "#query", Input).focus()
+
+    def action_focus_table(self) -> None:
+        """Escape from a text field back to the table below it."""
+        tab = self.query_one("#tabs", TabbedContent).active
+        if tab == "repos":
+            self.query_one("#table", DataTable).focus()
+        elif tab == "add":
+            modules = self.query_one("#add-tabs", TabbedContent).active == "add-modules"
+            self.query_one("#modules" if modules else "#repolist", DataTable).focus()
 
     # Repositories
 
@@ -369,12 +405,24 @@ class OdooReposApp(App):
     def load_timer(self) -> None:
         try:
             info = timer.status()
-            text = "\n".join(f"{k}: {v}" for k, v in info.items())
+            text = "\n".join(f"{k}: {'-' if v is None else v}" for k, v in info.items())
             if isinstance(info.get("every"), str) and info["every"] in timer.EVERY:
                 self.every = info["every"]
         except Error as e:
             text = str(e)
-        self.call_from_thread(self.query_one("#timer-info", Static).update, text)
+        self.timer_text = text
+        self.call_from_thread(self.show_timer)
+
+    def show_timer(self) -> None:
+        """Status plus what the keys do: e/x/n act on the systemd timer, the tab is not read-only."""
+        cycle = " -> ".join(timer.EVERY)
+        self.query_one("#timer-info", Static).update(
+            "Runs 'odoo-repos update' on a systemd user timer, so checkouts stay fresh without opening this app.\n"
+            f"Config: {self.config_path}\n\n{self.timer_text}\n\n"
+            f"e  enable / apply, frequency: {self.every} ({timer.EVERY[self.every]})\n"
+            f"n  change frequency ({cycle})\n"
+            "x  disable"
+        )
 
     @work(thread=True, group="timer")
     def timer_call(self, enable: bool) -> None:
@@ -395,3 +443,4 @@ class OdooReposApp(App):
         keys = list(timer.EVERY)
         self.every = keys[(keys.index(self.every) + 1) % len(keys)]
         self.notify(f"frequency: {self.every} ({timer.EVERY[self.every]}), press e to apply")
+        self.show_timer()
