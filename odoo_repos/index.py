@@ -159,6 +159,9 @@ def add_targets(
     Returns `(added, messages, problems)`; messages say which repository is added for which module.
     """
     versions = [check_version(v) for v in versions] if versions else cfg.versions
+    for v in versions:
+        if v not in cfg.versions:  # the config's own versions were checked by init
+            check_branch(cfg, v)
     need: dict[tuple[str, str], tuple[set[str], list[str]]] = {}
     for target in targets:
         if "/" in target:

@@ -17,7 +17,8 @@ oca = [
 """
 
 
-def test_add_remove_keep_comments(code, run):
+def test_add_remove_keep_comments(github, code, run):
+    github.repo("odoo", "odoo", ["16.0", "17.0", "18.0"])
     path = code / "odoo-repos.toml"
     path.write_text(CONFIG)
     assert run("add", "OCA/sale-workflow", "--no-clone").exit_code == 0
@@ -113,3 +114,13 @@ def test_init_refuses_version_without_branch(github, code, run):
     assert "no branch '19.1' on odoo/odoo" in result.output
     assert not (code / "odoo-repos.toml").exists()
     assert run("init", "18.0", "--no-clone").exit_code == 0
+
+
+def test_add_refuses_version_without_branch(github, code, run):
+    github.repo("odoo", "odoo", ["18.0"])
+    path = code / "odoo-repos.toml"
+    path.write_text(CONFIG)
+    result = run("add", "oca/queue", "-v", "19.1", "--no-clone")
+    assert result.exit_code == 2
+    assert "no branch '19.1' on odoo/odoo" in result.output
+    assert path.read_text() == CONFIG

@@ -11,9 +11,13 @@ from odoo_repos.config import Error
 from odoo_repos.main import app
 
 
-def test_units(tmp_path):
+def test_units(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "/home/me/.local/bin:/usr/bin")
+    monkeypatch.setenv("SSH_AUTH_SOCK", "/run/user/1000/keyring/ssh")
     exe = Path(sys.executable).parent / "odoo-repos"
     files = timer.units(exe, tmp_path / "my code" / "odoo-repos.toml", "6h")
+    assert 'Environment="PATH=/home/me/.local/bin:/usr/bin"' in files["odoo-repos.service"]
+    assert 'Environment="SSH_AUTH_SOCK=/run/user/1000/keyring/ssh"' in files["odoo-repos.service"]
     assert f'ExecStart={exe} update --config "{tmp_path}/my code/odoo-repos.toml"' in files["odoo-repos.service"]
     assert "OnCalendar=00/6:00" in files["odoo-repos.timer"]
     for name, text in files.items():

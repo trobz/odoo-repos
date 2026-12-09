@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from odoo_repos.config import Error
@@ -46,12 +47,26 @@ def _quote(value: str) -> str:
     return f'"{value}"' if any(ch.isspace() for ch in value) else value
 
 
+def _environment() -> str:
+    """The user manager starts services without the login shell's PATH and SSH agent: pass them on.
+
+    Without them, `gh` (change detection) is often not found and ssh remotes fail on a passphrase.
+    """
+    lines = []
+    for key in ("PATH", "SSH_AUTH_SOCK"):
+        if value := os.environ.get(key):
+            escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+            lines.append(f'Environment="{key}={escaped}"\n')
+    return "".join(lines)
+
+
 def units(exe: Path, config: Path, every: str) -> dict[str, str]:
     if every not in EVERY:
         raise Error(f"--every must be one of {', '.join(EVERY)}")
     service = (
         f"[Unit]\nDescription={DESCRIPTION}\n\n"
-        f"[Service]\nType=oneshot\nExecStart={_quote(str(exe))} update --config {_quote(str(config))}\n"
+        f"[Service]\nType=oneshot\n{_environment()}"
+        f"ExecStart={_quote(str(exe))} update --config {_quote(str(config))}\n"
     )
     timer = (
         f"[Unit]\nDescription={DESCRIPTION}\n\n"
@@ -76,6 +91,11 @@ def enable(config: Path, every: str = "weekdays") -> list[str]:
     _systemctl("daemon-reload")
     _systemctl("enable", "--now", f"{UNIT}.timer")
     notes = [f"timer enabled: {EVERY[every]}"]
+    sock = os.environ.get("SSH_AUTH_SOCK")
+    if not sock:
+        notes.append("no SSH agent in this shell: ssh repositories (odoo/enterprise) need a key without passphrase")
+    elif sock.startswith(tempfile.gettempdir()):
+        notes.append(f"SSH agent at {sock} changes at each login: run 'odoo-repos timer enable' again after login")
     user = os.environ.get("USER", "")
     if "Linger=no" in _run("loginctl", "show-user", user, "-p", "Linger").stdout:
         # Linger is a choice about the machine, not about clones: suggest it, never run it.
