@@ -145,14 +145,19 @@ class Config:
             return f"git@github.com:{org}/{repo}.git"
         return f"https://github.com/{org}/{repo}.git"
 
+    def _org_key(self, org: str) -> str:
+        """The key as written in the file: `OCA` and `oca` are the same organisation."""
+        return next((str(k) for k in self.doc.get("repos", {}) if str(k).lower() == org), org)
+
     def _entries(self, org: str) -> Array:
         repos = self.doc.setdefault("repos", tomlkit.table())
-        if org not in repos:
-            repos[org] = tomlkit.array()
-        return repos[org]
+        key = self._org_key(org)
+        if key not in repos:
+            repos[key] = tomlkit.array()
+        return repos[key]
 
     def _find(self, org: str, repo: str) -> int | None:
-        for i, entry in enumerate(self.doc.get("repos", {}).get(org, [])):
+        for i, entry in enumerate(self.doc.get("repos", {}).get(self._org_key(org), [])):
             if (entry if isinstance(entry, str) else entry[0]) == repo:
                 return i
         return None

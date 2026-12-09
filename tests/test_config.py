@@ -94,3 +94,13 @@ def test_example_config_loads():
     cfg = Config.load(Path(__file__).parent.parent / "odoo-repos.example.toml")
     assert ("oca", "web") in cfg.repos()
     assert cfg.url("odoo", "enterprise").startswith("git@github.com:")
+
+
+def test_uppercase_org_key_is_edited_in_place(code, run):
+    path = code / "odoo-repos.toml"
+    path.write_text('versions = ["18.0", "17.0"]\n[repos]\nOCA = [["web", ["18.0"]], "queue"]\n')
+    assert run("add", "oca/web", "-v", "17.0", "--no-clone").exit_code == 0
+    assert run("remove", "oca/queue").exit_code == 0
+    text = path.read_text()
+    assert "oca =" not in text and "OCA =" in text
+    assert Config.load(path).repos() == {("oca", "web"): None}

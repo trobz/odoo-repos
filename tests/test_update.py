@@ -185,3 +185,34 @@ def test_feature_branch_with_local_commits_on_version_branch(github, code, run):
     result = run("update")
     assert result.exit_code == 0, result.output
     assert "NOTE oca/web/18.0: on 'feat', 18.0 has local commits, not moved" in result.output
+
+
+def test_worktree_clone_never_deletes_existing_directory(github, code, run):
+    github.repo("odoo", "odoo")
+    write_config(code, 'versions = ["18.0"]\nworktree = ["odoo/odoo"]\n[repos]\nodoo = ["odoo"]\n')
+    mine = code / "odoo/odoo/18.0/mine.txt"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("keep\n")
+    result = run("clone")
+    assert result.exit_code == 2, result.output
+    assert "exists and is not a git checkout" in result.output
+    assert mine.read_text() == "keep\n"
+
+
+def test_update_broken_checkout_never_runs_git_in_cwd(github, code, run, tmp_path, monkeypatch):
+    github.repo("oca", "web")
+    write_config(code, 'versions = ["18.0"]\n[repos]\noca = ["web"]\n')
+    broken = code / "oca/web/18.0"
+    broken.mkdir(parents=True)
+    (broken / ".git").write_text(f"gitdir: {tmp_path / 'gone'}\n")
+    cwd = tmp_path / "elsewhere"
+    cwd.mkdir()
+    git("init", "-q", cwd=cwd)
+    monkeypatch.chdir(cwd)
+    result = run("update", "--json")
+    assert result.exit_code == 2, result.output
+    row = json.loads(result.stdout.splitlines()[0])
+    assert row["action"] == "failed" and "not a valid git checkout" in row["reason"]
+    assert git("remote", cwd=cwd).stdout == ""
+    assert not (cwd / ".git/FETCH_HEAD").exists()
+    assert run("status", "--json").exit_code == 0

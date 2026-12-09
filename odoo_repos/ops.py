@@ -162,11 +162,17 @@ def _clone_group(cfg: Config, group: list[Checkout]) -> list[Result]:
     first = group[0]
     if first.key not in cfg.worktree:
         return [_clone_one(cfg, first)]
+    # A failed worktree add removes its directory: never let that be a directory we did not create.
+    occupied = [c for c in group if c.path.exists() and any(c.path.iterdir())]
+    results = [Result(c, "failed", f"{c.path} exists and is not a git checkout") for c in occupied]
+    group = [c for c in group if c not in occupied]
+    if not group:
+        return results
     try:
-        _ensure_base(cfg, first)
+        _ensure_base(cfg, group[0])
     except GitError as e:
-        return [Result(c, "failed", f"clone failed: {e}") for c in group]
-    return [_add_worktree(c) for c in group]
+        return results + [Result(c, "failed", f"clone failed: {e}") for c in group]
+    return results + [_add_worktree(c) for c in group]
 
 
 def clone(cfg: Config, checkouts: list[Checkout], jobs: int, on_result: Callable | None = None) -> list[Result]:
@@ -241,15 +247,19 @@ def remote_heads(token: str, checkouts: list[Checkout]) -> dict[str, str | None]
 # Update
 
 
-def _common_dir(c: Checkout) -> Path:
-    return Path(_out("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=c.path))
+def _common_dir(c: Checkout) -> Path | None:
+    """None for a broken checkout (e.g. a worktree whose base is gone): never fall back to the cwd."""
+    proc = git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=c.path, check=False)
+    out = proc.stdout.strip()
+    return Path(out) if proc.returncode == 0 and out else None
 
 
 def group_by_repo(checkouts: list[Checkout], jobs: int) -> dict[Path, list[Checkout]]:
-    """Worktrees of one base share one fetch."""
+    """Worktrees of one base share one fetch. Broken checkouts are left out."""
     groups: dict[Path, list[Checkout]] = {}
     for c, gitdir in zip(checkouts, _pool_map(_common_dir, checkouts, jobs), strict=True):
-        groups.setdefault(gitdir, []).append(c)
+        if gitdir:
+            groups.setdefault(gitdir, []).append(c)
     return groups
 
 
@@ -334,6 +344,11 @@ def update(
     done = {r.checkout: r for r in clone(cfg, checkouts, jobs, on_result)}
     present = [c for c in checkouts if c not in done]
     groups = group_by_repo(present, jobs)
+    grouped = {c for cs in groups.values() for c in cs}
+    for c in present:
+        if c not in grouped:
+            done[c] = Result(c, "failed", f"{c.path} is not a valid git checkout")
+            on_result and on_result(done[c])
     stale = stale_groups(groups, token)
     errors = dict(
         zip(
@@ -387,7 +402,7 @@ def status(c: Checkout, remote_head: str | None = None) -> dict:
     p, v = c.path, c.version
     counts = _out("rev-list", "--left-right", "--count", f"HEAD...origin/{v}", cwd=p).split()
     gitdir = _common_dir(c)
-    fetch_head = gitdir / "FETCH_HEAD"
+    fetch_head = gitdir / "FETCH_HEAD" if gitdir else None
     origin = _out("rev-parse", "-q", "--verify", f"refs/remotes/origin/{v}", cwd=p)
     row |= {
         "branch": _out("symbolic-ref", "--short", "-q", "HEAD", cwd=p),
@@ -397,7 +412,7 @@ def status(c: Checkout, remote_head: str | None = None) -> dict:
         "head": _out("rev-parse", "HEAD", cwd=p),
         "last_fetch": (
             datetime.fromtimestamp(fetch_head.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
-            if fetch_head.exists()
+            if fetch_head and fetch_head.exists()
             else None
         ),
     }
