@@ -2,6 +2,28 @@
 
 <!-- version list -->
 
+## v0.1.0 (2026-12-10)
+
+### Bug Fixes
+
+- Give the timer the login PATH and SSH agent, check add -v branches
+  ([`4c5c914`](https://github.com/trobz/odoo-repos/commit/4c5c914be304fc0a12e22b2c5d0b8df8b8f06b9d))
+
+- Protect user files and cwd, handle mixed-case org keys
+  ([`6881209`](https://github.com/trobz/odoo-repos/commit/68812091f984a4ffe35e84aace60435f1889bff5))
+
+### Features
+
+- Implement odoo-repos spec
+  ([`95726d8`](https://github.com/trobz/odoo-repos/commit/95726d8855a66b772f5d3c2619dff2be0c8f5ac8))
+
+- Refuse init for a version with no branch on odoo/odoo
+  ([`5196d63`](https://github.com/trobz/odoo-repos/commit/5196d63fd5b06c88b3986d34843670ace33f0b4b))
+
+- **tui**: Keyboard shortcuts, fixed header, clearer Add and Timer tabs
+  ([`c6521ac`](https://github.com/trobz/odoo-repos/commit/c6521acb40c413210668f43966e5def6fe24a61c))
+
+
 ## v0.0.0 (2026-11-20)
 
 - Initial Release
