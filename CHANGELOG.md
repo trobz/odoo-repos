@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v0.1.1 (2026-12-11)
+
+### Bug Fixes
+
+- Adding versions already listed in another order is a no-op
+  ([`6eeff8e`](https://github.com/trobz/odoo-repos/commit/6eeff8e745299256adbedcfe477b473db9998ec4))
+
+- Compare add_repo versions as sets
+  ([`ac211e3`](https://github.com/trobz/odoo-repos/commit/ac211e35e2cbf11d5f7c3ca21faf2fd3848ffa3d))
+
+
 ## v0.1.0 (2026-12-10)
 
 ### Bug Fixes

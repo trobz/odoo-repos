@@ -1,6 +1,6 @@
 [project]
 name = "odoo-repos"
-version = "0.1.0"
+version = "0.1.1"
 description = "Clone and keep Odoo/OCA repositories up to date, with worktree support, a TUI and a systemd timer."
 authors = [{name = "xaviedoanhduy", email = "doanhduyxavie@gmail.com"}]
 requires-python = ">=3.10"
