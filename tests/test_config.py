@@ -124,3 +124,10 @@ def test_add_refuses_version_without_branch(github, code, run):
     assert result.exit_code == 2
     assert "no branch '19.1' on odoo/odoo" in result.output
     assert path.read_text() == CONFIG
+
+
+def test_add_known_versions_is_noop_whatever_their_order(code):
+    path = code / "odoo-repos.toml"
+    path.write_text(CONFIG.replace('["server-ux", ["18.0"]]', '["queue", ["17.0", "16.0"]]'))
+    cfg = Config.load(path)
+    assert not cfg.add_repo("oca", "queue", ["16.0"])

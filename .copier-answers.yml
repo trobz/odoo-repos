@@ -10,6 +10,6 @@ project_description: Clone and keep Odoo/OCA repositories up to date, with workt
     support, a TUI and a systemd timer.
 project_name: odoo-repos
 project_type: cli
-publish_to_pypi: false
+publish_to_pypi: true
 repository_name: odoo-repos
 repository_namespace: trobz

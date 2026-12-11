@@ -170,9 +170,9 @@ class Config:
         if versions is None or set(versions) | set(current) == set(self.versions):
             new = None
         else:
-            new = sorted(set(current) | set(versions))
-            if new == current:
+            if set(versions) <= set(current):
                 return False
+            new = sorted(set(current) | set(versions))
         entries = self._entries(org)
         i = self._find(org, repo)
         value = repo if new is None else [repo, new]
