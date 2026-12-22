@@ -8,8 +8,12 @@ versions = ["18.0", "17.0"]
 # Parallel git processes; `-j N` wins.
 jobs = 16
 
-# Large repositories cloned once as a blobless base, plus one worktree per version.
+# Large repositories cloned once as a bare base, plus one worktree per version.
 worktree = ["odoo/odoo", "odoo/enterprise"]
+
+# Opt in to blobless partial clones (`--filter=blob:none`) for worktree bases to
+# save disk space at the cost of lazy network fetches during git log/diff/revert.
+# blobless = false
 
 [repos]
 odoo = [
