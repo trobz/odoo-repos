@@ -131,3 +131,17 @@ def test_add_known_versions_is_noop_whatever_their_order(code):
     path.write_text(CONFIG.replace('["server-ux", ["18.0"]]', '["queue", ["17.0", "16.0"]]'))
     cfg = Config.load(path)
     assert not cfg.add_repo("oca", "queue", ["16.0"])
+
+
+def test_blobless_option_defaults_false_and_validates(code, run):
+    path = code / "odoo-repos.toml"
+    path.write_text(CONFIG)
+    assert Config.load(path).blobless is False
+
+    path.write_text("blobless = true\n" + CONFIG)
+    assert Config.load(path).blobless is True
+
+    path.write_text('blobless = "yes"\n' + CONFIG)
+    result = run("list")
+    assert result.exit_code == 2
+    assert "blobless must be true or false" in result.output
