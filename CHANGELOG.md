@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.0 (2026-12-31)
+
+### Features
+
+- Default worktree bases to full clones with opt-in blobless option
+  ([`ec5c068`](https://github.com/trobz/odoo-repos/commit/ec5c0688c19a0689f6bb7742a321baf154e4c964))
+
+
 ## v0.1.1 (2026-12-11)
 
 ### Bug Fixes
