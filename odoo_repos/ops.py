@@ -130,7 +130,11 @@ def _ensure_base(cfg: Config, c: Checkout) -> None:
     base = c.base
     if not (base / "HEAD").exists():
         try:
-            git("clone", "--bare", "--filter=blob:none", cfg.url(c.org, c.repo), str(base))
+            args = ["clone", "--bare"]
+            if cfg.blobless:
+                args.append("--filter=blob:none")
+            args.extend([cfg.url(c.org, c.repo), str(base)])
+            git(*args)
             git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*", cwd=base)
             git("fetch", "origin", cwd=base)
         except BaseException:

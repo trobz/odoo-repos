@@ -87,6 +87,7 @@ def test_worktree_repo_and_extra_remote(github, code, run):
     assert result.exit_code == 0, result.output
     base = code / "odoo/odoo/.bare"
     assert (base / "HEAD").exists()
+    assert not git("config", "--get", "remote.origin.partialclonefilter", cwd=base, check=False).stdout.strip()
     for version in ("17.0", "18.0"):
         assert (code / f"odoo/odoo/{version}/.git").is_file()  # a worktree, not a clone
 
@@ -116,6 +117,15 @@ def test_lock_blocks_second_run(github, code, run):
         result = run("update")
     assert result.exit_code == 0
     assert "another odoo-repos run" in result.output
+
+
+def test_worktree_blobless_opt_in(github, code, run):
+    github.repo("odoo", "odoo", ["18.0"])
+    write_config(code, 'versions = ["18.0"]\nworktree = ["odoo/odoo"]\nblobless = true\n[repos]\nodoo = ["odoo"]\n')
+    result = run("clone")
+    assert result.exit_code == 0, result.output
+    base = code / "odoo/odoo/.bare"
+    assert git("config", "--get", "remote.origin.partialclonefilter", cwd=base).stdout.strip() == "blob:none"
 
 
 def test_list_without_git(github, code, run):

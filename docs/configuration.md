@@ -90,12 +90,14 @@ on a slow link.
 ### `worktree`
 
 A list of `org/repo` names. Each repository listed here is cloned once:
-- as a bare, blobless base at `<org>/<repo>/.bare` (`git clone --bare --filter=blob:none`);
+- as a bare base at `<org>/<repo>/.bare` (`git clone --bare`, or with `--filter=blob:none` when `blobless = true`);
 - then each version is a `git worktree add` from that base.
 
-This saves both disk space and download time: the history is downloaded once, and
-the blobs of a version are fetched only when that version is checked out. Use it for
-large repositories that you need in several versions, typically `odoo/odoo` and
+This saves both disk space and download time compared to cloning each version
+separately: the history is downloaded once and shared across worktrees, while
+keeping full history available locally for `git log -p`/`--numstat`, `git blame`,
+`git revert`, and offline or egress-restricted environments. Use it for large
+repositories that you need in several versions, typically `odoo/odoo` and
 `odoo/enterprise`.
 
 Every other repository is a shallow clone of its version branch
@@ -106,6 +108,16 @@ converted. To switch a repository to worktree mode:
 1. move its checkouts away;
 2. add the repository to `worktree`;
 3. run `ors clone` again.
+
+### `blobless`
+
+Boolean, default `false`. When `true`, new `worktree` bases are cloned with
+`--filter=blob:none` (blobless partial clone) instead of a full bare clone.
+
+This saves initial download time and disk space, but historical `git log --numstat`,
+`git diff`, `git blame`, and `git revert` commands will lazy-fetch missing blobs
+over the network (and fail when offline). Existing `.bare` repositories are not
+converted when this option changes.
 
 ### `[repos]` (required)
 
@@ -186,6 +198,7 @@ when:
 - a version is not `MAJOR.MINOR` or `master`;
 - an organisation or repository name has characters outside `a-z A-Z 0-9 . _ -`;
 - a transport is neither `https` nor `ssh`;
+- `blobless` is not a boolean (`true` or `false`);
 - the file is not valid TOML.
 
 `-f NAME` must name a repository that is in the config. Otherwise the command fails

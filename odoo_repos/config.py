@@ -76,6 +76,10 @@ class Config:
         self.versions = [check_version(str(v)) for v in doc.get("versions", [])]
         self.jobs = int(doc.get("jobs", DEFAULT_JOBS))
         self.worktree = {"/".join(split_repo(str(k))) for k in doc.get("worktree", [])}
+        blobless = doc.get("blobless", False)
+        if not isinstance(blobless, bool):
+            raise Error(f"{path}: blobless must be true or false, got {blobless!r}")
+        self.blobless = blobless
         self.transport = {
             k if k == "default" else "/".join(split_repo(k)): str(v)
             for k, v in ((str(k), v) for k, v in doc.get("transport", {}).items())

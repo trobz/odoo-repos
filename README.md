@@ -51,7 +51,7 @@ A fuller example:
 ```toml
 versions = ["18.0", "17.0"]
 jobs = 16
-worktree = ["odoo/odoo", "odoo/enterprise"]  # bare blobless base + one worktree per version
+worktree = ["odoo/odoo", "odoo/enterprise"]  # shared bare base + one worktree per version
 
 [repos]
 odoo = ["odoo", "enterprise"]
